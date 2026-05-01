@@ -1,91 +1,134 @@
 # Digitaliko Skills
 
-Reusable AI agent skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Stack-agnostic, battle-tested on real client projects.
+Reusable AI agent skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Stack-agnostic, battle-tested on real production projects.
 
 ## What are skills?
 
-Skills are structured prompts that Claude Code loads on demand via `/skill-name`. They encode workflows, checklists, and domain knowledge — turning a general-purpose model into a specialist for your task.
+A skill is **workflow orchestration + domain knowledge**:
+
+- **Workflow** (`w-something.md`) — the steps, gates, and handoffs. Tells the agent WHAT to do.
+- **Playbook** (`playbook.md`) — the framework, patterns, and theory. Teaches the agent WHY.
+- **Templates** (`templates/`) — starter files to copy into new projects.
 
 **Agent = Model + Harness.** These skills are part of the harness.
 
 ## Available Skills
 
-| Skill | Purpose | Maturity |
+### Workflow Chain
+
+```
+/w-plan → /w-task → /w-implement → /w-review → /w-pr
+```
+
+| Skill | Purpose | Playbook |
 |-------|---------|----------|
-| [`w-harness`](skills/w-harness/) | Audit and improve AI agent harness | Production |
+| [`w-task`](skills/w-task/) | Entry point — parse task, score complexity, create branch | Complexity scoring rationale |
+| [`w-plan`](skills/w-plan/) | Structured planning for L/XL tasks | When planning helps vs hurts |
+| [`w-implement`](skills/w-implement/) | Search-first implementation with quality gates | Common AI mistakes, self-review protocol |
+| [`w-review`](skills/w-review/) | Independent code review via subagent | Generator/evaluator separation |
+| [`w-pr`](skills/w-pr/) | Structured PR creation | Good PR anatomy |
+
+### Meta Skills
+
+| Skill | Purpose | Playbook |
+|-------|---------|----------|
+| [`w-init`](skills/w-init/) | Bootstrap the full skill chain for a new project | Harness maturity model |
+| [`w-harness`](skills/w-harness/) | Audit and improve the harness itself | Harness engineering framework |
 
 ## Quick Start
 
-### Option 1: Copy a skill into your project
+### Option 1: Bootstrap everything
 
 ```bash
-# Copy the skill file into your project
-cp skills/w-harness/w-harness.md your-project/.claude/commands/w-harness.md
+# Clone this repo
+git clone https://github.com/Digitaliko/skills.git /tmp/skills
 
-# Copy supporting files if needed
-cp skills/w-harness/templates/* your-project/
+# Copy workflow skills into your project
+mkdir -p your-project/.claude/commands
+for skill in w-task w-implement w-review w-pr w-harness; do
+  cp /tmp/skills/skills/$skill/$skill.md your-project/.claude/commands/
+done
+
+# Copy templates
+cp /tmp/skills/skills/w-harness/templates/* your-project/
+
+# Customize CLAUDE.md and REVIEW_RULES.md for your stack
 ```
 
-### Option 2: Reference as a submodule
+### Option 2: Pick what you need
+
+Each skill is self-contained. Copy just the `.md` file you want:
 
 ```bash
-git submodule add https://github.com/Digitaliko/skills.git .claude/skills-lib
+cp skills/w-review/w-review.md your-project/.claude/commands/w-review.md
 ```
 
-Then symlink what you need:
+### Option 3: Use `/w-init`
+
+Copy the init skill and let it bootstrap everything:
+
 ```bash
-ln -s .claude/skills-lib/skills/w-harness/w-harness.md .claude/commands/w-harness.md
+cp skills/w-init/w-init.md your-project/.claude/commands/w-init.md
+# Then in Claude Code:
+/w-init
 ```
 
 ## Harness Engineering Framework
 
-Our skills are built on the harness engineering framework from [Thoughtworks](https://martinfowler.com/articles/harness-engineering.html) and [OpenAI](https://openai.com/index/harness-engineering/):
+These skills are built on the harness engineering frameworks from [Thoughtworks](https://martinfowler.com/articles/harness-engineering.html) and [OpenAI](https://openai.com/index/harness-engineering/).
+
+### The 2x2 Model
 
 ```
               Feedforward (Guides)          Feedback (Sensors)
             ┌───────────────────────┬───────────────────────────┐
-Computa-    │ ESLint, TypeScript    │ CI pipeline, linters,     │
-tional      │ strict, dep-cruiser   │ tests, build checks       │
+Computa-    │ Linter rules, type    │ CI pipeline, tests,       │
+tional      │ checker, import bans  │ build checks, dead code   │
             ├───────────────────────┼───────────────────────────┤
 Inferen-    │ CLAUDE.md, rules/,    │ AI code review, /w-review │
 tial        │ REVIEW_RULES.md       │ subagent, human review    │
             └───────────────────────┴───────────────────────────┘
 ```
 
-**The steering loop:** When an issue repeats in PR reviews, improve the harness:
-1. Pattern appears 2+ times in reviews
-2. Add to `REVIEW_RULES.md` (documented)
-3. Add to ESLint if lintable (enforced)
-4. Run `/w-harness` to verify coverage
-
-## Skill Structure
-
-Each skill follows this structure:
+### The Steering Loop
 
 ```
-skills/
-└── w-harness/
-    ├── w-harness.md          # The skill (copy to .claude/commands/)
-    ├── README.md             # Usage docs
-    ├── playbook.md           # Reference material
-    └── templates/            # Starter files for new projects
-        ├── CLAUDE.md
-        ├── REVIEW_RULES.md
-        ├── CODE_REVIEW.md
-        └── ai-implementation.md
+PR review comment appears → (repeats?) → REVIEW_RULES.md → (lintable?) → ESLint rule
+                                                                              ↓
+                                                            /w-harness verifies coverage
 ```
+
+### The Escalation Ladder
+
+1. **Impossible** — linter error, type constraint (strongest)
+2. **Inadvisable** — linter warning, review rule
+3. **Documented** — CLAUDE.md, rules file
+4. **Implicit** — hope the agent figures it out (weakest)
+
+Always push rules UP the ladder.
 
 ## Philosophy
 
-- **Impossible > inadvisable > documented.** If a rule can be enforced by a linter, put it in the linter. If not, put it in REVIEW_RULES. Only document what can't be enforced.
-- **Context budget matters.** Always-loaded rules should stay under 800 lines total. Use progressive disclosure — path-scoped rules load only when relevant.
-- **Generator/evaluator separation.** The agent that writes code must NOT review it. Use a separate subagent with fresh context.
-- **Closed-loop improvement.** Every human review comment that repeats is a harness bug.
+- **Impossible > inadvisable > documented.** Linter enforcement beats documentation.
+- **Context budget matters.** Always-loaded rules stay under 800 lines.
+- **Generator/evaluator separation.** The agent that writes code must NOT review it.
+- **Closed-loop improvement.** Every repeating review comment is a harness bug.
+- **Start minimal, grow from data.** 10 starter rules → 20 after real PRs → linter coverage increases.
+
+## Skill Structure
+
+```
+skills/
+└── w-something/
+    ├── w-something.md     # Workflow: steps, gates, output format
+    ├── playbook.md        # Domain knowledge: why, framework, theory
+    └── templates/         # Starter files (optional)
+```
 
 ## References
 
-- [Thoughtworks: Harness Engineering for Coding Agent Users](https://martinfowler.com/articles/harness-engineering.html) (Birgitta Bockeler, April 2026)
-- [OpenAI: Harness Engineering](https://openai.com/index/harness-engineering/) (Ryan Lopopolo, February 2026)
+- [Thoughtworks: Harness Engineering for Coding Agent Users](https://martinfowler.com/articles/harness-engineering.html) (April 2026)
+- [OpenAI: Harness Engineering](https://openai.com/index/harness-engineering/) (February 2026)
 - [Anthropic: Claude Code Best Practices](https://www.anthropic.com/engineering/claude-code-best-practices)
 - [Addy Osmani: Agent Harness Engineering](https://addyosmani.com/blog/agent-harness-engineering/)
 

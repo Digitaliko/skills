@@ -1,0 +1,55 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  claude-review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+      actions: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Uncomment and configure for your package manager:
+      # - name: Setup pnpm
+      #   uses: pnpm/action-setup@v4
+      # - name: Setup Node.js
+      #   uses: actions/setup-node@v4
+      #   with:
+      #     node-version: '22'
+      #     cache: 'pnpm'
+      # - name: Install dependencies
+      #   run: pnpm install --frozen-lockfile
+
+      - name: Run Claude Code Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          use_sticky_comment: true
+          track_progress: true
+
+          allowed_tools: |
+            Bash(git log *),
+            Bash(git diff *)
+
+          direct_prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            First read /REVIEW_RULES.md — project-specific review rules with severity levels.
+            Then read /CODE_REVIEW.md — review process and output format.
+            Then review this pull request following those checklists.
+
+            Use inline comments for specific code issues.
+            Use a top-level comment for the general summary.

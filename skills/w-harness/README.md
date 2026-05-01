@@ -49,12 +49,6 @@ The `templates/` directory contains starter files for new projects:
 
 These are starting points — customize for your stack and project.
 
-## Reference Implementation
+## Battle-tested
 
-See [SlovenskaZnamka.sk](https://github.com/Digitaliko/slovenskaznamka-web) for a production harness:
-- 8 path-scoped rule files (944 total lines)
-- ESLint with custom `no-restricted-imports` and remediation messages
-- REVIEW_RULES.md derived from 393 real PR review comments
-- Claude Code Action review in CI referencing REVIEW_RULES.md
-- Generator/evaluator separation via subagent
-- Closed-loop: PR pattern → REVIEW_RULES → ESLint enforcement
+These skills are derived from production use across multiple client projects — 50+ merged PRs, 393 real review comments analyzed, continuous refinement through the steering loop. The patterns work because they grew from real problems, not theory.
